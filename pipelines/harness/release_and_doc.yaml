@@ -1,0 +1,69 @@
+pipeline:
+  name: Release and Docs
+  identifier: release_docs
+  projectIdentifier: sample_project
+  orgIdentifier: sample_org
+  stages:
+    - stage:
+        name: Generate Docs
+        identifier: generate_docs
+        type: CI
+        spec:
+          cloneCodeRepo: true
+          infrastructure:
+            type: KubernetesDirect
+            spec:
+              connectorRef: my_k8s_cluster
+          execution:
+            steps:
+              - step:
+                  name: Build Documentation
+                  identifier: build_docs
+                  type: Run
+                  spec:
+                    connectorRef: account.harnessImage
+                    image: node:18
+                    shell: Bash
+                    command: |
+                      npm ci
+                      npm run docs:build
+              - step:
+                  name: Push to GitHub Pages
+                  identifier: gh_pages_push
+                  type: Run
+                  spec:
+                    connectorRef: account.harnessImage
+                    image: alpine/git
+                    shell: Bash
+                    command: |
+                      # Logic to push docs/dist to gh-pages branch
+                      git config --global user.email "harness@harness.io"
+                      git config --global user.name "Harness CI"
+                      git checkout -b gh-pages
+                      git add docs/dist -f
+                      git commit -m "Deploy docs from <+pipeline.sequenceId>"
+                      git push origin gh-pages --force
+
+    - stage:
+        name: Create GitHub Release
+        identifier: create_release
+        type: CI
+        spec:
+          cloneCodeRepo: true
+          execution:
+            steps:
+              - step:
+                  name: GitHub Release
+                  identifier: gh_release
+                  type: GitHubRelease
+                  spec:
+                    connectorRef: your_github_connector
+                    repo: your-repo-name
+                    tag: <+pipeline.variable.version_tag>
+                    releaseNotes: "Automated release from Harness Build <+pipeline.sequenceId>"
+                    draft: false
+
+  variables:
+    - name: version_tag
+      type: String
+      value: <+trigger.tag> 

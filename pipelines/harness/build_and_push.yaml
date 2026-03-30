@@ -1,0 +1,41 @@
+pipeline:
+  name: Build and Push Service
+  identifier: build_and_push_service
+  projectIdentifier: sample_project
+  orgIdentifier: sample_org
+  stages:
+    - stage:
+        name: Build and Test
+        identifier: build_test
+        type: CI
+        spec:
+          cloneCodeRepo: true
+          platform:
+            os: Linux
+            arch: Amd64
+          runtime:
+            type: Cloud
+            spec: {}
+          execution:
+            steps:
+              - step:
+                  name: Run Unit Tests
+                  identifier: unit_tests
+                  type: Run
+                  spec:
+                    connectorRef: account.harnessImage
+                    image: node:18
+                    shell: Bash
+                    command: |
+                      npm install
+                      npm test
+              - step:
+                  name: Docker Build and Push
+                  identifier: docker_build
+                  type: BuildAndPushDockerRegistry
+                  spec:
+                    connectorRef: account.docker_hub_connector
+                    repo: my-org/my-app
+                    tags:
+                      - <+pipeline.sequenceId>
+                      - latest
